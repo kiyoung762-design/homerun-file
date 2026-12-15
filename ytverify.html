@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
-<title>yt embed verify</title>
+<title>yt embed verify v2</title>
 <style>
  body{background:#111;color:#eee;font-family:monospace;padding:12px}
  #p{position:fixed;left:-9999px;top:0;width:640px;height:360px}
@@ -12,32 +12,33 @@
 <div id="prog">READY</div>
 <div id="res"></div>
 <script>
-var results = {}, host = document.getElementById('p');
-var cur = null, timer = null, states = [], doneFlag = false, resolveCur = null;
+var results = {}, seq = 0, host = document.getElementById('p');
 function loadAPI(){
   return new Promise(function(res){
     if (window.YT && window.YT.Player) return res();
     window.onYouTubeIframeAPIReady = function(){ res(); };
     var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
     document.head.appendChild(s);
+    setTimeout(function(){ res(); }, 15000);   // API 스크립트가 안 와도 멈추지 않게
   });
 }
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
 function one(id, waitMs){
   return new Promise(function(resolve){
-    states = []; doneFlag = false; resolveCur = resolve;
-    host.innerHTML = '';
-    var d = document.createElement('div'); d.id = 'yt_' + id; host.appendChild(d);
+    var states = [], done = false, player = null, mountId = 'yt_' + (++seq);
     function finish(tag){
-      if (doneFlag) return; doneFlag = true;
-      clearTimeout(timer);
-      try { if (cur && cur.destroy) cur.destroy(); } catch(e){}
-      cur = null;
+      if (done) return; done = true;
       results[id] = tag;
-      resolveCur = null;
+      try { if (player && player.destroy) player.destroy(); } catch(e){}
+      try { host.innerHTML = ''; } catch(e){}
       resolve(tag);
     }
-    try{
-      cur = new YT.Player('yt_' + id, {
+    try {
+      host.innerHTML = '';
+      var d = document.createElement('div'); d.id = mountId; host.appendChild(d);
+      player = new YT.Player(mountId, {
         videoId: id, width: 640, height: 360,
         playerVars: { autoplay:1, mute:1, playsinline:1, rel:0,
                       origin: location.origin, enablejsapi:1, hl:'ko' },
@@ -50,34 +51,41 @@ function one(id, waitMs){
           onError: function(ev){ finish('err' + ev.data); }
         }
       });
-    }catch(e){ finish('exc'); }
-    timer = setTimeout(function(){
-      if (doneFlag) return;
-      var s = -1; try { s = cur.getPlayerState(); } catch(e){}
-      finish((s === 1 || s === 3) ? 'ok' : 'unk' + s);
+    } catch(e){ finish('exc'); }
+    setTimeout(function(){
+      if (done) return;
+      var s = -1; try { s = player.getPlayerState(); } catch(e){}
+      finish((s === 1 || s === 3) ? 'ok' : ('unk' + s + '[' + states.join('/') + ']'));
     }, waitMs);
+    // 어떤 이유로든 프로미스가 안 끝나면 강제로 넘긴다
+    setTimeout(function(){
+      if (done) return;
+      results[id] = 'hang'; finish('hang');
+    }, waitMs + 6000);
   });
 }
+
 function paint(){
   var keys = Object.keys(results);
   var ok = 0, bad = 0, unk = 0;
-  keys.forEach(function(k){ if (results[k] === 'ok') ok++; else if (results[k].indexOf('err') === 0) bad++; else unk++; });
+  keys.forEach(function(k){ var v = String(results[k]); if (v === 'ok') ok++; else if (v.indexOf('err') === 0) bad++; else unk++; });
   document.getElementById('prog').textContent = 'PROGRESS ' + keys.length + '/' + total + ' ok=' + ok + ' bad=' + bad + ' unk=' + unk;
   document.getElementById('res').innerHTML = keys.map(function(k){
-    var v = results[k], c = v === 'ok' ? 'ok' : (v.indexOf('err') === 0 ? 'bad' : 'unk');
+    var v = String(results[k]), c = v === 'ok' ? 'ok' : (v.indexOf('err') === 0 ? 'bad' : 'unk');
     return '<span class="' + c + '">' + k + ' ' + v + '</span>';
   }).join('\n');
 }
+
 var ids = [], total = 0;
 window.__run = async function(list, waitMs){
   ids = list; total = list.length; results = {}; paint();
-  await loadAPI();
+  var apiReady = await loadAPI();
   for (var i = 0; i < ids.length; i++){
-    await one(ids[i], waitMs || 7000);
+    try { await one(ids[i], waitMs || 7000); } catch(e){ results[ids[i]] = 'exc2'; }
     paint();
-    await new Promise(function(r){ setTimeout(r, 120); });
+    await sleep(150);
   }
-  document.getElementById('prog').textContent = 'DONE ' + total + '/' + total;
+  document.getElementById('prog').textContent = 'DONE ' + total + '/' + total + (apiReady === undefined && !(window.YT && window.YT.Player) ? ' (no api)' : '');
   return results;
 };
 (function(){
