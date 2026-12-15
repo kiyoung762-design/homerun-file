@@ -1,0 +1,41 @@
+{
+  "name": "홈런파일 - KBO 하이라이트 한 편씩",
+  "short_name": "홈런파일",
+  "description": "KBO·구단 공식 야구 하이라이트를 한 화면에 하나씩. 원본 영상은 유튜브에서 그대로 재생됩니다.",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070d09",
+  "theme_color": "#070d09",
+  "categories": [
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
